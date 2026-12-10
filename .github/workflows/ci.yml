@@ -2,8 +2,22 @@ name: CI
 
 on:
   pull_request:
+    paths:
+      - "**/*.rs"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "assets/**"
+      - "sonnet.txt"
+      - "tests/fixtures/**"
   push:
     branches: [main]
+    paths:
+      - "**/*.rs"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "assets/**"
+      - "sonnet.txt"
+      - "tests/fixtures/**"
 
 jobs:
   ci:
