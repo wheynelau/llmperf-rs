@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-10
+
+### Fixed
+
+- Fixed a deadlock in the main run loop where draining the metrics channel with `receiver.recv().await` after all sessions finished would block until `--timeout` expired (or hang indefinitely with `--timeout 0`), because the pinned stream's `Map` closure still held a cloned sender. Now drains remaining buffered metrics with `try_recv()` (#39).
+
+### Changed
+
+- Updated dependencies (including `zstd` 0.14) and moved benchmark-only `rand_distr` to `[dev-dependencies]`.
+- Scoped CI workflow triggers to Rust sources, `Cargo.toml`, `Cargo.lock`, and build/test assets, and bumped `actions-rust-lang/setup-rust-toolchain` to `v2`.
+
 ## [0.9.1] - 2026-08-04
 
 ### Added
@@ -103,7 +114,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Incremental metrics via an `mpsc` sender, allowing results to be streamed out of `run_session` as they arrive.
 
-[Unreleased]: https://github.com/wheynelau/llmperf-rs/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/wheynelau/llmperf-rs/compare/v0.9.2...HEAD
+[0.9.2]: https://github.com/wheynelau/llmperf-rs/compare/v0.9.1...v0.9.2
+[0.9.1]: https://github.com/wheynelau/llmperf-rs/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/wheynelau/llmperf-rs/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/wheynelau/llmperf-rs/compare/v0.7.2...v0.8.0
 [0.7.2]: https://github.com/wheynelau/llmperf-rs/compare/v0.7.1...v0.7.2
