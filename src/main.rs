@@ -106,9 +106,12 @@ async fn main() -> Result<()> {
         loop {
             tokio::select! {
                 stream_item = stream.next() => {
-                    // Stream ended: drain any buffered metrics, then stop.
+                    // Stream ended: all session futures have completed, so drain
+                    // any already-buffered metrics without awaiting channel close
+                    // (`stream`'s `Map` closure still owns a cloned sender until
+                    // `stream` is dropped).
                     if stream_item.is_none() {
-                        while let Some(metric) = receiver.recv().await {
+                        while let Ok(metric) = receiver.try_recv() {
                             handle_metric(metric);
                         }
                         break;
