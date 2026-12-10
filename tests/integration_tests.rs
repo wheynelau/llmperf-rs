@@ -1025,3 +1025,63 @@ async fn test_summary_cache_hit_rate_serializes() {
     let value = serde_json::to_value(&summary).unwrap();
     assert_eq!(value["cache_hit_rate"], json!(0.5));
 }
+
+#[tokio::test]
+async fn test_cli_does_not_hang_until_timeout_after_completion() {
+    let mock_server = MockServer::start().await;
+
+    let stream_response = concat!(
+        r#"data: {"choices":[{"index":0,"delta":{"content":" Hello"}}]}"#,
+        "\r\n\r\n",
+        r#"data: {"choices":[{"finish_reason":"stop","index":0,"delta":{}}],"usage":{"prompt_tokens":10,"completion_tokens":1,"total_tokens":11}}"#,
+        "\r\n\r\n",
+        r#"data: [DONE]"#,
+        "\r\n\r\n",
+    );
+
+    Mock::given(method("POST"))
+        .and(path("/v1/chat/completions"))
+        .respond_with(ResponseTemplate::new(200).set_body_raw(stream_response, "text/event-stream"))
+        .mount(&mock_server)
+        .await;
+
+    let start = std::time::Instant::now();
+    let output = tokio::process::Command::new(env!("CARGO_BIN_EXE_llmperf"))
+        .env("OPENAI_API_BASE", format!("{}/v1", mock_server.uri()))
+        .env("OPENAI_API_KEY", "test-key")
+        .args([
+            "--model",
+            "test-model",
+            "--max-num-completed-requests",
+            "1",
+            "--num-concurrent-requests",
+            "1",
+            "--mean-input-tokens",
+            "50",
+            "--stddev-input-tokens",
+            "0",
+            "--mean-output-tokens",
+            "10",
+            "--stddev-output-tokens",
+            "0",
+            "--timeout",
+            "3",
+            "--no-check-endpoint",
+        ])
+        .output()
+        .await
+        .expect("failed to run llmperf binary");
+    let elapsed = start.elapsed();
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        output.status.success(),
+        "llmperf exited with {:?}\nstdout: {stdout}\nstderr: {stderr}",
+        output.status
+    );
+    assert!(
+        elapsed < Duration::from_secs(2),
+        "llmperf hung for {elapsed:?} after completing 1 request (timeout was 3s)\nstderr: {stderr}"
+    );
+}
