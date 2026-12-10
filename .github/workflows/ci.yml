@@ -2,22 +2,8 @@ name: CI
 
 on:
   pull_request:
-    paths:
-      - "**/*.rs"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "assets/**"
-      - "sonnet.txt"
-      - "tests/fixtures/**"
   push:
     branches: [main]
-    paths:
-      - "**/*.rs"
-      - "Cargo.toml"
-      - "Cargo.lock"
-      - "assets/**"
-      - "sonnet.txt"
-      - "tests/fixtures/**"
 
 jobs:
   ci:
@@ -26,14 +12,35 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Check changed files
+        id: changes
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            BASE="${{ github.event.pull_request.base.sha }}"
+          else
+            BASE="${{ github.event.before }}"
+          fi
+          if git diff --name-only "$BASE" HEAD | grep -qE '(\.rs$|^Cargo\.(toml|lock)$|^assets/|^sonnet\.txt$|^tests/fixtures/)'; then
+            echo "rust=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "rust=false" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions-rust-lang/setup-rust-toolchain@v2
+        if: steps.changes.outputs.rust == 'true'
       - uses: actions/cache@v6
+        if: steps.changes.outputs.rust == 'true'
         with:
           path: .hf-cache
           key: hf-cache-v1
       - run: cargo fmt --check
+        if: steps.changes.outputs.rust == 'true'
       - run: cargo check
+        if: steps.changes.outputs.rust == 'true'
       - run: cargo clippy --all-targets -- -D warnings
+        if: steps.changes.outputs.rust == 'true'
       - run: cargo test
+        if: steps.changes.outputs.rust == 'true'
         env:
           HF_HOME: ${{ github.workspace }}/.hf-cache
