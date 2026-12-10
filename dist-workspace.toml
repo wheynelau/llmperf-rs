@@ -4,7 +4,7 @@ members = ["cargo:."]
 # Config for 'dist'
 [dist]
 # The preferred dist version to use in CI (Cargo.toml SemVer syntax)
-cargo-dist-version = "0.34.0"
+cargo-dist-version = "0.32.0"
 # CI backends to support
 ci = "github"
 # Don't run the release workflow on pull requests (only on version tags)
@@ -21,4 +21,7 @@ install-updater = false
 post-announce-jobs = ["./docker-publish"]
 # Custom permissions for GitHub Jobs
 github-custom-job-permissions = { "docker-publish" = { packages = "write", contents = "read" } }
+
+[dist.github-custom-runners]
+aarch64-apple-darwin = "macos-15"
 
